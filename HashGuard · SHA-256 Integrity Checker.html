@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HashGuard · SHA-256 Integrity Checker</title>
+<meta name="claude:search" content="HashGuard is a SHA-256 file integrity checker. Drop files to compute checksums with live speed and ETA, verify against an expected hash or a sha256sum list with a character-level diff, compare two files, and keep a local history. Hashing runs in the browser; looks like a modern dark security dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0b0f17;--bg2:#111826;--card:#141c2b;--line:#243049;--tx:#e7ecf5;--mut:#8a97b1;--acc:#4f8cff;--acc2:#8b5cf6;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--glow:rgba(79,140,255,.25);color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f5fa;--bg2:#e9edf5;--card:#fff;--line:#d8dfec;--tx:#101828;--mut:#5b6882;--glow:rgba(79,140,255,.18);color-scheme:light}}
+:root[data-theme="light"]{--bg:#f3f5fa;--bg2:#e9edf5;--card:#fff;--line:#d8dfec;--tx:#101828;--mut:#5b6882;--glow:rgba(79,140,255,.18);color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*,*:before,*:after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:radial-gradient(900px 500px at 15% -10%,var(--glow),transparent),radial-gradient(700px 400px at 100% 0,rgba(139,92,246,.15),transparent),var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+header{display:flex;align-items:center;gap:14px;padding:18px 28px;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;box-shadow:0 6px 24px var(--glow)}
+header h1{font-size:18px;margin:0;letter-spacing:.2px}header p{margin:0;color:var(--mut);font-size:12px}
+.sp{flex:1}
+.pill{font-size:11px;color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ok) 10%,transparent)}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:var(--card);border:1px solid var(--line);padding:7px 13px;border-radius:10px;transition:.15s}
+.btn:hover{border-color:var(--acc);transform:translateY(-1px)}
+.btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;font-weight:600}
+.wrap{display:grid;grid-template-columns:1fr 320px;gap:22px;max-width:1280px;margin:0 auto;padding:24px 28px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr;padding:16px}header{padding:14px 16px}}
+.tabs{display:inline-flex;gap:4px;background:var(--bg2);padding:4px;border-radius:12px;border:1px solid var(--line);margin-bottom:18px;overflow-x:auto;max-width:100%}
+.tabs button{background:none;border:0;padding:8px 16px;border-radius:9px;color:var(--mut);white-space:nowrap}
+.tabs button.on{background:var(--card);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.panel{display:none}.panel.on{display:block;animation:in .25s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:34px 20px;text-align:center;background:var(--card);transition:.2s;cursor:pointer;position:relative;overflow:hidden}
+.drop:hover,.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card));box-shadow:0 0 0 6px var(--glow)}
+.drop svg{width:42px;height:42px;stroke:var(--acc);margin-bottom:6px}
+.drop b{display:block;font-size:15px}.drop span{color:var(--mut);font-size:12px}
+.drop.small{padding:22px 12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.sw{display:inline-flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;cursor:pointer;user-select:none}
+.sw i{width:32px;height:18px;border-radius:99px;background:var(--line);position:relative;transition:.2s}
+.sw i:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on i{background:var(--acc)}.sw.on i:after{left:16px}
+textarea{width:100%;min-height:84px;resize:vertical;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--tx);padding:12px;font-size:12px;margin-bottom:12px}
+textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+.lbl{font-size:12px;color:var(--mut);margin:0 0 6px;display:block}
+.list{display:grid;gap:12px;margin-top:14px}
+.card{display:flex;gap:14px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;animation:in .3s;position:relative}
+.card.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--ok) 15%,transparent)}
+.card.bad{border-color:color-mix(in srgb,var(--bad) 60%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--bad) 18%,transparent)}
+.fp{width:56px;height:56px;border-radius:12px;background:var(--bg2);flex:none;display:grid;place-items:center;overflow:hidden}
+.fp svg{width:100%;height:100%}
+.meta{flex:1;min-width:0}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--mut);font-size:12px}
+.bar{height:6px;background:var(--bg2);border-radius:99px;margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .08s;border-radius:99px}
+.hash{font-size:12px;word-break:break-all;color:var(--tx);background:var(--bg2);padding:8px 10px;border-radius:9px;margin-top:6px;display:none}
+.hash .x{background:color-mix(in srgb,var(--bad) 35%,transparent);color:var(--bad);border-radius:3px;font-weight:700}
+.verdict{margin-top:8px;font-weight:600;font-size:13px;display:none}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}.verdict.warn{color:var(--warn)}
+.acts{display:flex;flex-direction:column;gap:6px}
+.ic{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px}
+.ic:hover{border-color:var(--acc)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.cmp{grid-template-columns:1fr}}
+.big{margin-top:16px;padding:18px;border-radius:16px;text-align:center;font-size:16px;font-weight:700;display:none;animation:in .3s}
+.big.ok{display:block;background:color-mix(in srgb,var(--ok) 14%,var(--card));color:var(--ok);border:1px solid var(--ok)}
+.big.bad{display:block;background:color-mix(in srgb,var(--bad) 14%,var(--card));color:var(--bad);border:1px solid var(--bad)}
+aside{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;height:fit-content;position:sticky;top:16px}
+aside h3{margin:0 0 4px;font-size:14px}.hrow{display:flex;gap:10px;align-items:center;padding:9px;border-radius:10px;cursor:pointer}
+.hrow:hover{background:var(--bg2)}.hrow .fp{width:34px;height:34px;border-radius:8px}
+.hrow div{min-width:0}.hrow .nm{font-size:13px}.hrow .sub{font-size:11px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stat{background:var(--bg2);border-radius:12px;padding:10px}.stat b{display:block;font-size:18px}.stat span{font-size:11px;color:var(--mut)}
+.toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translate(-50%,30px);background:var(--card);border:1px solid var(--acc);padding:9px 18px;border-radius:99px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+#ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(6px);display:none;place-items:center;font-size:22px;font-weight:700;z-index:8;border:3px dashed var(--acc);margin:12px;border-radius:24px}
+#ov.show{display:grid}
+.empty{color:var(--mut);font-size:12px;padding:10px 4px}
+footer{text-align:center;color:var(--mut);font-size:11px;padding:10px 0 28px}
+kbd{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+  <div><h1>HashGuard</h1><p>SHA-256 File Integrity Checker</p></div>
+  <div class="sp"></div>
+  <span class="pill">● 100% local · nothing uploaded</span>
+  <button class="btn" id="theme" title="Toggle theme">◐</button>
+</header>
+
+<div class="wrap">
+<main>
+  <div class="tabs" role="tablist">
+    <button class="on" data-t="compute">Compute</button>
+    <button data-t="verify">Verify</button>
+    <button data-t="compare">Compare</button>
+  </div>
+
+  <section class="panel on" id="p-compute">
+    <div class="drop" data-drop="compute"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg><b>Drop files here or click to browse</b><span>Any size · streamed in chunks · multiple files supported</span></div>
+    <div class="tools">
+      <label class="sw" id="upsw"><i></i>Uppercase</label>
+      <span class="sp"></span>
+      <button class="btn" id="cpSum">Copy sha256sum</button>
+      <button class="btn" id="cpCsv">Copy CSV</button>
+      <button class="btn" id="cpJson">Copy JSON</button>
+      <button class="btn" id="clrC">Clear</button>
+    </div>
+    <div class="list" id="l-compute"></div>
+  </section>
+
+  <section class="panel" id="p-verify">
+    <label class="lbl" for="exp">Expected hash, or a checksum list (one <span class="mono">hash  filename</span> per line)</label>
+    <textarea id="exp" class="mono" spellcheck="false" placeholder="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"></textarea>
+    <div class="drop small" data-drop="verify"><b>Drop file(s) to verify</b><span>Matches by filename when a list is pasted, otherwise against the single hash</span></div>
+    <div class="list" id="l-verify"></div>
+  </section>
+
+  <section class="panel" id="p-compare">
+    <div class="cmp">
+      <div><div class="drop small" data-drop="cmpA"><b>File A</b><span>Drop or click</span></div><div class="list" id="l-cmpA"></div></div>
+      <div><div class="drop small" data-drop="cmpB"><b>File B</b><span>Drop or click</span></div><div class="list" id="l-cmpB"></div></div>
+    </div>
+    <div class="big" id="cmpRes"></div>
+  </section>
+</main>
+
+<aside>
+  <h3>Session stats</h3>
+  <div class="stats"><div class="stat"><b id="sF">0</b><span>Files hashed</span></div><div class="stat"><b id="sB">0 B</b><span>Data processed</span></div></div>
+  <h3>Recent history</h3>
+  <div id="hist"></div>
+  <button class="btn" id="clrH" style="width:100%;margin-top:10px">Clear history</button>
+</aside>
+</div>
+<footer>Tip: press <kbd>O</kbd> to browse files · click a history entry to copy its hash</footer>
+<input type="file" id="fi" multiple hidden>
+<div id="ov">Drop to hash</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- SHA-256 (incremental, streaming) ---------- */
+const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+class Sha256{
+  constructor(){this.h=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);this.buf=new Uint8Array(64);this.n=0;this.len=0;this.w=new Uint32Array(64)}
+  update(d){this.len+=d.length;let i=0;while(i<d.length){const t=Math.min(64-this.n,d.length-i);this.buf.set(d.subarray(i,i+t),this.n);this.n+=t;i+=t;if(this.n===64){this.block();this.n=0}}}
+  block(){const w=this.w,b=this.buf;
+    for(let i=0;i<16;i++)w[i]=(b[i*4]<<24)|(b[i*4+1]<<16)|(b[i*4+2]<<8)|b[i*4+3];
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=(w[i-16]+((a>>>7|a<<25)^(a>>>18|a<<14)^(a>>>3))+w[i-7]+((c>>>17|c<<15)^(c>>>19|c<<13)^(c>>>10)))|0}
+    let [a,B,c,d,e,f,g,h]=this.h;
+    for(let i=0;i<64;i++){
+      const t1=(h+((e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7))+((e&f)^(~e&g))+K[i]+w[i])|0;
+      const t2=(((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+((a&B)^(a&c)^(B&c)))|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=B;B=a;a=(t1+t2)|0}
+    const s=[a,B,c,d,e,f,g,h];for(let i=0;i<8;i++)this.h[i]=(this.h[i]+s[i])|0}
+  hex(){const bl=this.len*8;this.update(new Uint8Array([0x80]));while(this.n!==56)this.update(new Uint8Array([0]));
+    const L=new Uint8Array(8),dv=new DataView(L.buffer);dv.setUint32(0,Math.floor(bl/4294967296));dv.setUint32(4,bl>>>0);this.update(L);
+    return Array.from(this.h,x=>(x>>>0).toString(16).padStart(8,"0")).join("")}
+}
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fmt=n=>{const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+" "+u[i]};
+const fmtT=s=>!isFinite(s)?"–":s<60?Math.max(0,s).toFixed(0)+"s":Math.floor(s/60)+"m "+Math.round(s%60)+"s";
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let upper=false,toastT;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1600)}
+function copy(text){const done=()=>toast("Copied to clipboard");
+  const fb=()=>{const a=document.createElement("textarea");a.value=text;document.body.appendChild(a);a.select();try{document.execCommand("copy");done()}catch(e){toast("Copy not available")}a.remove()};
+  try{navigator.clipboard.writeText(text).then(done,fb)}catch(e){fb()}}
+function fingerprint(hex){ // symmetric 5x5 identicon derived from the hash
+  const hue=parseInt(hex.slice(0,2),16)/255*360,hue2=(hue+60)%360;let r="";
+  for(let y=0;y<5;y++)for(let x=0;x<3;x++){if(parseInt(hex[(y*3+x)*2+4],16)%2===0)continue;
+    const c=`hsl(${x===1?hue2:hue} 75% 60%)`;r+=`<rect x="${x*10}" y="${y*10}" width="10" height="10" fill="${c}"/>`;
+    if(x<2)r+=`<rect x="${(4-x)*10}" y="${y*10}" width="10" height="10" fill="${c}"/>`}
+  return `<svg viewBox="-5 -5 60 60">${r}</svg>`}
+async function hashFile(file,cb,tok){
+  const h=new Sha256(),rd=file.stream().getReader(),t0=performance.now();let done=0,last=0;
+  for(;;){if(tok.cancel){rd.cancel();throw new Error("cancelled")}
+    const {value,done:d}=await rd.read();if(d)break;h.update(value);done+=value.length;
+    const n=performance.now();if(n-last>60){last=n;const sp=done/((n-t0)/1000||1);cb(file.size?done/file.size:1,sp,(file.size-done)/sp)}}
+  cb(1,done/((performance.now()-t0)/1000||1),0);return h.hex()}
+/* ---------- state & history ---------- */
+const stats={f:0,b:0};let history=[];
+try{history=JSON.parse(localStorage.getItem("hg-hist")||"[]")}catch(e){}
+function saveHist(){try{localStorage.setItem("hg-hist",JSON.stringify(history.slice(0,25)))}catch(e){}}
+function renderHist(){const el=$("#hist");
+  el.innerHTML=history.length?history.slice(0,25).map((h,i)=>`<div class="hrow" data-i="${i}"><div class="fp">${fingerprint(h.hash)}</div><div><div class="nm">${esc(h.name)}</div><div class="sub">${fmt(h.size)} · ${new Date(h.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</div></div></div>`).join(""):'<div class="empty">No hashes yet. Drop a file to begin.</div>';
+  $("#sF").textContent=stats.f;$("#sB").textContent=fmt(stats.b)}
+$("#hist").onclick=e=>{const r=e.target.closest(".hrow");if(r)copy(history[+r.dataset.i].hash)};
+$("#clrH").onclick=()=>{history=[];saveHist();renderHist()};
+/* ---------- cards ---------- */
+const cards={compute:[],verify:[],cmpA:[],cmpB:[]};
+const shown=h=>upper?h.toUpperCase():h;
+function makeCard(file,kind){
+  const el=document.createElement("div");el.className="card";
+  el.innerHTML=`<div class="fp"></div><div class="meta"><div class="nm">${esc(file.name)}</div><div class="sub">${fmt(file.size)} · queued</div><div class="bar"><i></i></div><div class="hash mono"></div><div class="verdict"></div></div><div class="acts"><button class="ic" data-c>Copy</button><button class="ic" data-x>✕</button></div>`;
+  const c={file,kind,el,hash:null,tok:{cancel:false},expected:null,
+    refresh(){if(!this.hash)return;const hb=el.querySelector(".hash");hb.style.display="block";
+      if(this.expected&&this.expected!==this.hash){let o="";const a=shown(this.hash),b=this.expected;for(let i=0;i<a.length;i++)o+=a[i].toLowerCase()===b[i]?a[i]:`<span class="x">${a[i]}</span>`;hb.innerHTML=o}else hb.textContent=shown(this.hash)},
+    verdict(){const v=el.querySelector(".verdict");el.classList.remove("ok","bad");if(kind!=="verify"||!this.hash)return;v.style.display="block";
+      if(!this.expected){v.className="verdict warn";v.textContent=this.noMatch?"⚠ No expected hash found for this filename":"⚠ Enter an expected hash above";return}
+      const ok=this.expected===this.hash;v.className="verdict "+(ok?"ok":"bad");el.classList.add(ok?"ok":"bad");
+      v.textContent=ok?"✔ FILE IS INTACT — hashes match":"✘ MODIFIED — hash mismatch (differences highlighted)";this.refresh()}};
+  el.querySelector("[data-c]").onclick=()=>c.hash&&copy(shown(c.hash));
+  el.querySelector("[data-x]").onclick=()=>{c.tok.cancel=true;el.remove();const a=cards[kind],i=a.indexOf(c);if(i>=0)a.splice(i,1);if(kind.startsWith("cmp"))cmpEval()};
+  return c}
+async function process(files,kind){
+  const list=$("#l-"+kind);
+  if(kind.startsWith("cmp")){cards[kind].forEach(c=>{c.tok.cancel=true;c.el.remove()});cards[kind]=[];files=[files[0]]}
+  for(const f of files){
+    const c=makeCard(f,kind);cards[kind].push(c);list.prepend(c.el);
+    const sub=c.el.querySelector(".sub"),bar=c.el.querySelector(".bar i");
+    try{c.hash=await hashFile(f,(p,sp,eta)=>{bar.style.width=(p*100)+"%";sub.textContent=`${fmt(f.size)} · ${(p*100).toFixed(0)}% · ${fmt(sp)}/s · ETA ${fmtT(eta)}`},c.tok);
+      sub.textContent=`${fmt(f.size)} · done`;bar.parentElement.style.display="none";c.el.querySelector(".fp").innerHTML=fingerprint(c.hash);
+      stats.f++;stats.b+=f.size;history.unshift({name:f.name,size:f.size,hash:c.hash,at:Date.now()});saveHist();renderHist();
+      c.refresh();if(kind==="verify")verifyEval();if(kind.startsWith("cmp"))cmpEval()
+    }catch(e){if(e.message!=="cancelled")sub.textContent="Error reading file"}}}
+/* ---------- verify ---------- */
+function parseExpected(){const t=$("#exp").value.trim(),map={};let single=null;
+  t.split(/\r?\n/).forEach(l=>{l=l.trim();if(!l)return;const m=l.match(/^([0-9a-fA-F]{64})(?:\s+\*?(.+))?$/);if(!m)return;
+    if(m[2])map[m[2].split(/[\\/]/).pop().toLowerCase()]=m[1].toLowerCase();else single=m[1].toLowerCase()});
+  return {map,single,hasMap:Object.keys(map).length>0}}
+function verifyEval(){const p=parseExpected();
+  cards.verify.forEach(c=>{const k=c.file.name.toLowerCase();c.noMatch=p.hasMap&&!p.map[k];c.expected=p.map[k]||(p.hasMap?null:p.single)||null;c.verdict()})}
+$("#exp").addEventListener("input",verifyEval);
+/* ---------- compare ---------- */
+function cmpEval(){const a=cards.cmpA[0],b=cards.cmpB[0],r=$("#cmpRes");r.className="big";
+  if(!a||!b||!a.hash||!b.hash){r.style.display="none";return}r.style.display="";
+  const same=a.hash===b.hash;r.className="big "+(same?"ok":"bad");r.textContent=same?"✔ Files are identical (same SHA-256)":"✘ Files differ (hashes do not match)"}
+/* ---------- compute exports ---------- */
+const done=()=>cards.compute.filter(c=>c.hash);
+$("#cpSum").onclick=()=>copy(done().map(c=>`${shown(c.hash)}  ${c.file.name}`).join("\n"));
+$("#cpCsv").onclick=()=>copy("name,size,sha256\n"+done().map(c=>`"${c.file.name.replace(/"/g,'""')}",${c.file.size},${shown(c.hash)}`).join("\n"));
+$("#cpJson").onclick=()=>copy(JSON.stringify(done().map(c=>({name:c.file.name,size:c.file.size,sha256:shown(c.hash)})),null,2));
+$("#clrC").onclick=()=>{cards.compute.forEach(c=>{c.tok.cancel=true;c.el.remove()});cards.compute=[]};
+$("#upsw").onclick=e=>{upper=!upper;e.currentTarget.classList.toggle("on",upper);Object.values(cards).flat().forEach(c=>c.hash&&(c.kind==="verify"?c.verdict():c.refresh()))};
+/* ---------- tabs, drop, browse ---------- */
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.classList.toggle("on",x===b));$$(".panel").forEach(p=>p.classList.toggle("on",p.id==="p-"+b.dataset.t))});
+const activeKind=()=>{const t=$(".tabs .on").dataset.t;return t==="compare"?"cmpA":t};
+let target="compute";
+function browse(kind){target=kind;$("#fi").value="";$("#fi").click()}
+$("#fi").onchange=e=>{if(e.target.files.length)process([...e.target.files],target)};
+$$(".drop").forEach(d=>{const k=d.dataset.drop;d.onclick=()=>browse(k);
+  d.ondragover=e=>{e.preventDefault();d.classList.add("over")};d.ondragleave=()=>d.classList.remove("over");
+  d.ondrop=e=>{e.preventDefault();e.stopPropagation();d.classList.remove("over");$("#ov").classList.remove("show");dc=0;if(e.dataTransfer.files.length)process([...e.dataTransfer.files],k)}});
+let dc=0;
+addEventListener("dragenter",e=>{e.preventDefault();dc++;$("#ov").classList.add("show")});
+addEventListener("dragleave",()=>{if(--dc<=0){dc=0;$("#ov").classList.remove("show")}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();dc=0;$("#ov").classList.remove("show");if(e.dataTransfer.files.length)process([...e.dataTransfer.files],activeKind())});
+addEventListener("keydown",e=>{if((e.key==="o"||e.key==="O")&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey)browse(activeKind())});
+$("#theme").onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme==="dark";r.dataset.theme=d?"light":"dark"};
+renderHist();
+</script>
+</body>
+</html>
